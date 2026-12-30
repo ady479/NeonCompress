@@ -1,0 +1,63 @@
+{
+  "encodedFormats": {
+    "mkv": [
+      "aac",
+      "ac3",
+      "eac3",
+      "truehd",
+      "mp3",
+      "opus",
+      "vorbis",
+      "flac16",
+      "flac24",
+      "alac16",
+      "alac24",
+      "pcm16",
+      "pcm24"
+    ],
+    "mp4": [
+      "aac",
+      "ac3",
+      "eac3",
+      "mp3",
+      "opus",
+      "alac16",
+      "alac24"
+    ],
+    "webm": [
+      "opus",
+      "vorbis"
+    ]
+  },
+  "copiedFormats": {
+    "mkv": [
+      "aac",
+      "ac3",
+      "eac3",
+      "truehd",
+      "dts",
+      "dtshd",
+      "mp2",
+      "mp3",
+      "opus",
+      "vorbis",
+      "flac",
+      "alac",
+      "pcm"
+    ],
+    "mp4": [
+      "aac",
+      "ac3",
+      "eac3",
+      "dts",
+      "dtshd",
+      "mp3",
+      "opus",
+      "alac"
+    ],
+    "webm": [
+      "opus",
+      "vorbis"
+    ]
+  }
+}

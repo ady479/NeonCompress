@@ -1,0 +1,56 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const fs = require('node:fs/promises')
+const crypto = require('node:crypto')
+const { queueItems, boundedJSON, inspectInstaller } = require('../electron/portable.cjs')
+const { parseChapters, formatChapters, selectedNumbers } = require('../shared/job-edit.ts')
+const { restoreSelectionProfile, restoreWorkflowPreferences } = require('../shared/workflow-settings.ts')
+const { restoreAv1Settings } = require('../shared/av1-settings.ts')
+const root = path.resolve(__dirname, '../..')
+test('chapter CSV preserves Unicode, quoted titles and order, rejects malformed or duplicated chapters', () => {
+  const names = ['Inicio, "¡Hola!"', '日本語', '', 'A;B']
+  assert.deepEqual(parseChapters(formatChapters(names), 4), names)
+  assert.deepEqual(parseChapters('2;Fin\n1;Inicio', 2), ['Inicio', 'Fin'])
+  for (const invalid of ['1,A\n1,B', '0,A\n1,B','1,A','1,abc\n2,"bad']) assert.equal(parseChapters(invalid,2), null)
+  assert.deepEqual(selectedNumbers('2, 1, 2, 3-5, 6-1000000000', 5),[2,1,3,4,5])
+})
+test('restoring legacy profiles chooses safe defaults and clamps values', () => {
+  const p = restoreWorkflowPreferences({advanced:{}, process:{}, ingest:{}})
+  assert.equal(p.advanced.localControl, false)
+  assert.equal(p.process.preventSleep, true)
+  assert.equal(p.ingest.watchCatchUp,false)
+  assert.equal(p.general.theme,'dark')
+  const s = restoreSelectionProfile({ audio:{languageMatches:'unknown'},subtitles:{encoding:'invalid',offsetMs:-2147483648} })
+  assert.equal(s.audio.languageMatches,'all')
+  assert.equal(s.subtitles.encoding,'auto')
+  assert.equal(s.subtitles.offsetMs,-600000)
+  assert.deepEqual(restoreAv1Settings({}).container.chapterNames, [])
+})
+test('portable queues require an explicit review and reject invalid paths, wrong schema, or duplicate entries', () => {
+  const jobEdit = { settings: {video:{}},video:{},audio:{},subtitles:{} }
+  const item = { path: path.join(root,'video.mkv'),jobEdit,manual:false,sourceAction:'trash' }
+  const queue = {kind:'NeonCompress.Queue',version:1,items:[item]}
+  const [clean] = queueItems(queue)
+  assert.equal(clean.manual, true)
+  assert.ok(!('sourceAction' in clean))
+  for (const items of [[],[item,item],[{...item,path:'file.mp4'}],[{...item,dvdTitle:1}],[{...item,path:item.path + '\0'}],[{...item,jobEdit:null}]]){
+    assert.throws(()=>queueItems({...queue,items}))
+  }
+  assert.throws(()=>queueItems({...queue,version:2}))
+})
+test('installer checksum reads without executing and distinguishes missing, matching and mismatched checksums',async t=>{
+  const dir=await fs.mkdtemp(path.join(root,'neon-check-'))
+  const file=path.join(dir,'NeonCompress-1.2.0-Instalador-x64.exe')
+  const data=Buffer.from('synthetic file')
+  await fs.writeFile(file,data)
+  assert.equal((await inspectInstaller(file)).matches,null)
+  await fs.writeFile(file+'.sha256',crypto.createHash('sha256').update(data).digest('hex')+'  '+path.basename(file))
+  assert.equal((await inspectInstaller(file)).matches,true)
+  await fs.appendFile(file,'!')
+  assert.equal((await inspectInstaller(file)).matches,false)
+  await assert.rejects(boundedJSON(file))
+  await fs.unlink(file)
+  await fs.unlink(file+'.sha256')
+  await fs.rmdir(dir)
+})

@@ -1,0 +1,24 @@
+{
+  "name": "neoncompress-release-tools",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare-app": "node prepare.mjs",
+    "package-win": "node pack.mjs"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "minimatch@>=7 <11.0.8": "11.0.31",
+    "semver@>=7 <7.8.6": "^7.8.6"
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@electron/fuses": "2.1.3",
+    "@resvg/resvg-js": "2.6.2",
+    "electron-builder": "26.18.0",
+    "javascript-obfuscator": "5.12.3",
+    "png-to-ico": "3.0.2",
+    "terser": "5.51.4"
+  }
+}

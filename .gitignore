@@ -1,0 +1,31 @@
+# Dependencias y compilaciones
+node_modules/
+.nuxt/
+.output/
+.nitro/
+*.obj
+*.exp
+*.lib
+*.node
+*.exe
+*.pdb
+neon-package/release-*/
+neon-package/current.json
+neon-package/built.json
+
+# Datos de desarrollo local
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Resultados generados por las pruebas
+/qa-run-*/
+/neon-110-journal-*/
+/accept-daily/*
+!/accept-daily/*.cjs
+/qa124/nsis-*/
+/qa124/nsis-check.json
