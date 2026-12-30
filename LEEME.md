@@ -1,4 +1,4 @@
-# NeonCompress 1.2.5 · Fuentes para Windows x64
+# NeonCompress 1.2.6 · Fuentes para Windows x64
 
 Este paquete es para desarrollo local. La aplicación se instala con el archivo EXE independiente. Las carpetas de QA y el DVD sintético no se incluyen en el instalador.
 
@@ -17,16 +17,21 @@ Para la compilación validada en Windows se definió ELECTRON_BUILDER_NSIS_DIR c
 
 Con el lanzador makensis.cmd se produjo un error de comillas en esta máquina. Esa ruta carga makensis.exe directamente.
 
-## Pruebas de 1.2.5
+## Pruebas de 1.2.6
 
-La batería de comprobar.ps1 comprende 167 pruebas heredadas de 1.2.4 y tres regresiones sobre la estimación al terminar la verificación de imagen. Incluye los casos de conflicto de rutas, conservación de HDR10, cálculo de tiempos y control de cola. Ejecuta las pruebas en Windows x64, en una carpeta de trabajo independiente. Las comprobaciones de enlaces físicos requieren NTFS con permisos suficientes. Se utilizan muestras sintéticas, incluido el pequeño DVD de prueba. Ninguna de las muestras se distribuye con el instalador.
+La batería de comprobar.ps1 comprende 170 pruebas heredadas de 1.2.5 y seis sobre el arranque del motor AV1. Incluye los casos de conflicto de rutas, conservación de HDR10, cálculo de tiempos y control de cola. Ejecuta las pruebas en Windows x64, en una carpeta de trabajo independiente. Las comprobaciones de enlaces físicos requieren NTFS con permisos suficientes. Se utilizan muestras sintéticas, incluido el pequeño DVD de prueba. Ninguna de las muestras se distribuye con el instalador.
+
+La comprobación inicial de AV1 usa paralelismo reducido. Ante un fallo transitorio o una espera superior a ocho segundos, NeonCompress vuelve a intentarlo una vez con un límite de 15 segundos. El botón «Volver a comprobar» repite la prueba sin iniciar la compresión ni cambiar los ajustes de los trabajos.
+
+La prueba encoder-ui simula dos fallos de arranque, comprueba los avisos en ambos idiomas y recupera la cola. A continuación comprime un MP4 sintético y decodifica el MKV resultante.
 
 ## Integración y medidas
 
-Tras compilar, lanza desde la raíz en PowerShell 7, de una en una, las siguientes órdenes. Los dos arneses de interfaz utilizan Electron de desarrollo para cargar la aplicación empaquetada con datos temporales.
+Tras compilar, lanza desde la raíz en PowerShell 7, de una en una, las siguientes órdenes. Los arneses de interfaz utilizan Electron de desarrollo para cargar la aplicación empaquetada con datos temporales.
 
     $env:NEONCOMPRESS_AUDIT_APP=(Get-Content .\neon-package\built.json -Raw | ConvertFrom-Json).archive
     $env:NEONCOMPRESS_AUDIT_ENGINE=$env:NEONCOMPRESS_AUDIT_APP
+    node qa126/encoder-ui.cjs pack
     node qa124/queue-ui.cjs pack
     node qa124-dest-ui/homonyms.cjs
     .\qa124\verify-distribution.ps1

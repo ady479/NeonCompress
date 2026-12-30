@@ -24,10 +24,10 @@ async function check(p, old) {
  console.log('source',video.hdrSource)
  for(const output of outputs) {
   const result=await verifyOutput(output,expected,{...tools,signal:AbortSignal.timeout(60000)})
-  records.push({version:old?'1.2.3':'1.2.5',file:digest(output),frames:result.videoFrames,safeToRecycle:result.safeToRecycle,warnings:result.warnings})
+  records.push({version:old?'1.2.3':'1.2.6',file:digest(output),frames:result.videoFrames,safeToRecycle:result.safeToRecycle,warnings:result.warnings})
   assert.equal(result.videoFrames,48)
   if(!old)assert.deepEqual(result.warnings,[])
-  console.log(old?'1.2.3':'1.2.5',result.videoFrames,result.safeToRecycle,result.warnings)
+  console.log(old?'1.2.3':'1.2.6',result.videoFrames,result.safeToRecycle,result.warnings)
   if(old)assert.match(result.warnings.join(' '),/HDR/)
   assert.equal(result.safeToRecycle,!old)
  }

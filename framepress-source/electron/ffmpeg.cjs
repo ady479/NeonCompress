@@ -7,6 +7,7 @@ const { createInterface } = require('node:readline')
 const { createProgress } = require('./progress.cjs')
 const { checkParameters } = require('./svt-limits.cjs')
 const { promisify } = require('node:util')
+const { setTimeout: delay } = require('node:timers/promises')
 const { pictureFilters, audioOutput, prepareMedia } = require('./media-options.cjs')
 const { mediaInputArgs, verifyDvdTitle, isDvdDestination } = require('./dvd.cjs')
 const { verifyOutput, streamTiming, packetOverlap, hdrSource, metadataTags } = require('./verify.cjs')
@@ -90,12 +91,16 @@ function availableStats() {
   return statsCheck
 }
 
-function probeEncoder(args) {
+function probeEncoder(args, tune, timeout = 8000) {
+  // Only the synthetic startup checks use minimal parallelism. A 64x64
+  // probe should not allocate a normal encode's thread and picture pools.
   return execFileAsync(ffmpeg, [
-    '-hide_banner', '-loglevel', 'error', '-nostdin', '-f', 'lavfi', '-i', 'color=s=64x64:r=4',
+    '-hide_banner', '-loglevel', 'error', '-nostdin', '-threads', '1', '-filter_threads', '1',
+    '-f', 'lavfi', '-i', 'color=s=64x64:r=4',
     '-frames:v', '2', '-an', '-c:v', 'libsvtav1', '-preset', '8', '-err_detect:v', 'explode',
+    '-svtav1-params', tune === undefined ? 'lp=1' : `lp=1:tune=${tune}`,
     ...args, '-f', 'null', '-',
-  ], { windowsHide: true, timeout: 8000, maxBuffer: 64 * 1024 })
+  ], { windowsHide: true, timeout, maxBuffer: 64 * 1024 })
 }
 
 async function probeTwoPass() {
@@ -113,37 +118,68 @@ async function probeTwoPass() {
   }
 }
 
+function probeFailure(error) {
+  // Keep the command, paths and raw stderr out of renderer diagnostics.
+  const code = error.code
+  const status = Number.isInteger(code) ? code >>> 0 : undefined
+  if (code === 'ENOENT' || status === 0xc0000135 || status === 0xc000007b) {
+    return { reason: 'installation', retry: false }
+  }
+  if (code === 'EACCES' || code === 'EPERM' || status === 0xc0000022) return { reason: 'access', retry: false }
+  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return { reason: 'buffer', retry: false }
+  if (error.killed || code === 'ETIMEDOUT') return { reason: 'timeout', retry: true }
+  if (code === 'ENOMEM' || code === 'EAGAIN' || status === 0xfffffff4 ||
+      /insufficient resources|allocate memory failed|cannot allocate memory|out of memory/i.test(error.stderr || '')) {
+    return { reason: 'resources', retry: true }
+  }
+  return { reason: 'start', retry: status !== 0xc000001d }
+}
+
 async function readEncoderCapabilities() {
   let version
-  try {
-    const { stderr } = await probeEncoder([])
-    version = stderr.match(/SVT-AV1 Encoder Lib\s+v?([0-9][\w.-]+)/)?.[1]
-  } catch (error) {
-    const message = error.code === 'ENOENT'
-      ? 'No se encontró el motor de compresión. Revisa la instalación de NeonCompress.'
-      : 'No se pudo iniciar la compresión AV1.'
-    return { available: false, tunes: ['auto'], levels: [], twoPass: false, message }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { stderr } = await probeEncoder([], undefined, attempt ? 15000 : 8000)
+      version = stderr.match(/SVT-AV1 Encoder Lib\s+v?([0-9][\w.-]+)/)?.[1]
+      break
+    } catch (error) {
+      const { reason, retry } = probeFailure(error)
+      if (attempt === 0 && retry) {
+        await delay(750)
+        continue
+      }
+      const code = Number.isInteger(error.code) || /^E[A-Z_]{1,39}$/.test(error.code) ? String(error.code) : undefined
+      return { available: false, tunes: ['auto'], levels: [], twoPass: false, reason, code }
+    }
   }
 
-  const availableTunes = [...tunes].map(async ([name, tune]) => {
-    await probeEncoder(['-svtav1-params', `tune=${tune}`])
-    return name
-  })
-  const [results, twoPass] = await Promise.all([
-    Promise.allSettled(availableTunes),
-    probeTwoPass().catch(() => false),
-  ])
+  // Do not start five extra copies of the engine simultaneously.
+  const availableTunes = ['auto']
+  for (const [name, tune] of tunes) {
+    try {
+      await probeEncoder([], tune)
+      availableTunes.push(name)
+    } catch { /* An unsupported tune does not disable the encoder. */ }
+  }
   return {
     available: true,
     version,
-    tunes: ['auto', ...results.filter(result => result.status === 'fulfilled').map(result => result.value)],
+    tunes: availableTunes,
     levels: [...levels],
-    twoPass,
+    twoPass: await probeTwoPass().catch(() => false),
   }
 }
 
 function getEncoderCapabilities() {
-  capabilityCheck ??= readEncoderCapabilities()
+  // Coalesce callers and retain successful probes only. A transient failure
+  // must be recoverable in the same process, even after both attempts fail.
+  capabilityCheck ??= readEncoderCapabilities().then(result => {
+    if (!result.available) capabilityCheck = undefined
+    return result
+  }, error => {
+    capabilityCheck = undefined
+    throw error
+  })
   return capabilityCheck
 }
 

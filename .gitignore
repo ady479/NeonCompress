@@ -29,3 +29,5 @@ Thumbs.db
 !/accept-daily/*.cjs
 /qa124/nsis-*/
 /qa124/nsis-check.json
+/qa126/av1-*/
+/qa126/recovery-*.json

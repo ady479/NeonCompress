@@ -871,8 +871,8 @@ function installBridge() {
     }
   })
   handle('encoder-capabilities', async () => {
-    const { available, tunes, levels, twoPass, message } = await getEncoderCapabilities()
-    return { available, tunes, levels, twoPass, message: diagnostic(message) }
+    const { available, tunes, levels, twoPass, reason, code } = await getEncoderCapabilities()
+    return { available, tunes, levels, twoPass, reason, code }
   })
   handle('track-plan', async (videoId, request) => {
     const video = knownFiles.get(videoId)

@@ -65,7 +65,7 @@ async function prepare() {
 function runElectron() {
   const { app, dialog, ipcMain } = require('electron')
   const { version } = require(path.join(source, 'package.json'))
-  assert.equal(version, '1.2.5')
+  assert.equal(version, '1.2.6')
   app.setPath('userData', path.join(root, 'profile'))
   app.setPath('sessionData', path.join(root, 'profile'))
   app.setPath('videos', path.join(root, 'output'))

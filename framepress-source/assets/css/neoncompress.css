@@ -214,6 +214,9 @@ body { background: var(--canvas); color: var(--ink); }
 .nc-field > select.select-control { appearance: auto; padding-inline: 9px; }
 .nc-export .settings-body { padding: 0; gap: 15px; }
 .nc-export .encoder-alert { margin-top: 10px; }
+.nc-encoder-check { flex-wrap: wrap; }
+.nc-encoder-check > span { flex: 1 1 250px; }
+.nc-check-av1 { white-space: nowrap; }
 .nc-preset-note { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
 .nc-track-review {
   margin-top: 16px;

@@ -30,7 +30,7 @@ function build(role, pack) {
 }
 const original = build('base', old), updated = build('candidate', candidate)
 assert.equal(original.identity.version,'1.2.3')
-if(mode === 'pack')assert.equal(updated.identity.version,'1.2.5')
+if(mode === 'pack')assert.equal(updated.identity.version,'1.2.6')
 assert.equal(original.identity.avcodecDigest, updated.identity.avcodecDigest)
 const signature = list => hash(list.join('|'))
 function exec(bin, argv, cwd = dir) {

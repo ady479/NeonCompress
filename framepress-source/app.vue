@@ -285,6 +285,7 @@ const playbackProgress = ref(0)
 const playbackError = ref('')
 let playbackRequest = 0
 const encoder = shallowRef<Av1Capabilities>()
+const checkingEncoder = ref(false)
 const savedPresets = ref<SavedPreset[]>([])
 const presetInput = ref<HTMLInputElement>()
 const presetName = ref('')
@@ -471,6 +472,20 @@ const activeSavedPreset = computed(() => {
 const loadedPreset = computed(() => savedPresets.value.find(item => item.id === loadedPresetId.value) ?? activeSavedPreset.value)
 const audioTracks = computed(() => previewSource.value?.audioTracks ?? pending.value.find(video => video.audioTracks?.length)?.audioTracks ?? [])
 const encoderUnavailable = computed(() => Boolean(desktop.value && encoder.value?.available === false))
+const encoderIssue = computed(() => {
+  const { reason, code } = encoder.value ?? {}
+  let message: string
+  switch (reason) {
+    case 'installation': message = t('No se pudo cargar el motor AV1. Revisa la instalación de NeonCompress.'); break
+    case 'access': message = t('Windows denegó el acceso al motor AV1. Revisa los permisos de la instalación.'); break
+    case 'timeout': message = t('El motor AV1 tardó demasiado en responder. Vuelve a comprobarlo en unos segundos.'); break
+    case 'resources': message = t('Faltan recursos para iniciar AV1. Cierra aplicaciones que no necesites y vuelve a comprobarlo.'); break
+    case 'buffer': message = t('La respuesta del motor AV1 superó el límite de la comprobación.'); break
+    case 'ipc': message = t('No se pudo consultar el estado del motor AV1.'); break
+    default: message = t('La prueba de codificación AV1 falló al iniciar el motor.')
+  }
+  return code ? `${message} · ${code}` : message
+})
 const statusMessage = computed(() => {
   if (choosing.value) return t('Leyendo videos…')
   if (cancelling.value) return t('Cancelando compresión…')
@@ -485,6 +500,7 @@ const statusMessage = computed(() => {
       ? t('{active} en curso · {finished} de {total} procesados', { active: activeJobs.size, finished, total })
       : t('{finished} de {total} procesados', { finished, total })
   }
+  if (checkingEncoder.value) return t('Comprobando el motor AV1…')
   if (encoderUnavailable.value) return t('Codificación AV1 no disponible')
   if (completed.value) return completedLabel.value
   return t('Listo')
@@ -1683,15 +1699,33 @@ function retryFailedJobs() {
   return runCompression(false, undefined, undefined, true)
 }
 
+let encoderCheck: Promise<void> | undefined
+function checkEncoder() {
+  if (encoderCheck || !desktop.value?.encoderCapabilities || processing.value) return
+  checkingEncoder.value = true
+  encoderCheck = desktop.value.encoderCapabilities().then(capabilities => {
+    encoder.value = capabilities
+  }).catch(() => {
+    encoder.value = { available: false, tunes: ['auto'], twoPass: false, reason: 'ipc' }
+  }).finally(() => {
+    checkingEncoder.value = false
+    encoderCheck = undefined
+  })
+}
+
 async function runCompression(automatic = false, restored?: PendingRecovery, restoredSourceIds?: ReadonlySet<string>, failedOnly = false) {
   if (processing.value) {
     if (!automatic) await cancelCompression()
     return
   }
+  if (encoderCheck) {
+    await encoderCheck
+    if (processing.value || (restored && restored !== recovery.value)) return
+  }
   if ((!restored && (!pending.value.length || recovery.value)) || choosing.value || choosingFolder.value) return
   if (!restored && !automatic && !failedOnly && trackReviewBlocked.value) return
   if (encoderUnavailable.value) {
-    notify(encoder.value?.message ?? t('La codificación AV1 no está disponible en este equipo.'), true)
+    notify(encoderIssue.value, true)
     return
   }
   if (!desktop.value) {
@@ -2337,9 +2371,7 @@ onMounted(async () => {
   void desktop.value.windowExpanded?.().then(expanded => {
     if (!windowStateReceived) windowExpanded.value = expanded
   }).catch(() => {})
-  void desktop.value.encoderCapabilities?.().then(capabilities => {
-    encoder.value = capabilities
-  }).catch(error => notify(errorText(error), true))
+  checkEncoder()
   void desktop.value.workflowInfo?.().then(info => { workflowInfo.value = info }).catch(() => {})
   let nativePreferencesReady = false
   let startupReady = false
@@ -2805,7 +2837,13 @@ onUnmounted(() => {
                 </label>
               </section>
               <p v-if="rangeIssue" class="encoder-alert" role="status"><CircleAlert :size="15" /> {{ rangeIssue }}</p>
-              <p v-if="encoderUnavailable" class="encoder-alert" role="status"><CircleAlert :size="15" /> {{ encoder?.message ?? t('La codificación AV1 no está disponible en este equipo.') }}</p>
+              <div v-if="encoderUnavailable" class="encoder-alert nc-encoder-check" role="status">
+                <CircleAlert :size="15" />
+                <span>{{ checkingEncoder ? t('Comprobando el motor AV1…') : encoderIssue }}</span>
+                <button type="button" class="queue-clear nc-check-av1" :disabled="checkingEncoder" @click="checkEncoder">
+                  <RotateCcw :size="14" /> {{ t('Volver a comprobar') }}
+                </button>
+              </div>
             </section>
           </div>
 
@@ -2860,7 +2898,7 @@ onUnmounted(() => {
               v-if="activeStep === 'export' || processing"
               type="button"
               class="button button-primary compress-button"
-              :disabled="(!processing && (!pending.length || encoderUnavailable || Boolean(rangeIssue) || trackReviewBlocked || Boolean(recovery))) || choosing || choosingFolder || cancelling"
+              :disabled="(!processing && (!pending.length || checkingEncoder || encoderUnavailable || Boolean(rangeIssue) || trackReviewBlocked || Boolean(recovery))) || choosing || choosingFolder || cancelling"
               @click="runCompression()"
             >
               <X v-if="processing" :size="18" :stroke-width="2.15" />
@@ -2874,6 +2912,9 @@ onUnmounted(() => {
 
     <footer class="statusbar">
       <span class="status-item" aria-live="polite"><span class="status-dot" /> {{ statusMessage }}</span>
+      <button v-if="encoderUnavailable && activeStep !== 'export'" type="button" class="queue-clear nc-check-av1" :disabled="checkingEncoder" :title="encoderIssue" @click="checkEncoder">
+        <RotateCcw :size="14" /> {{ t('Volver a comprobar') }}
+      </button>
     </footer>
 
     <dialog ref="advancedDialog" class="av1-dialog" aria-labelledby="av1-settings-title" @close="clearPreview">

@@ -1,7 +1,7 @@
 {
   "name": "neoncompress",
   "productName": "NeonCompress",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Compresor de video local para escritorio.",
   "private": true,
   "type": "module",

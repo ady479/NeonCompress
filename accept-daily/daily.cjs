@@ -33,7 +33,7 @@ function test(){
  assert.equal(path.dirname(root),__dirname)
  const source=process.env.NEONCOMPRESS_AUDIT_APP
  const version=require(path.join(source,'package.json')).version
- assert.equal(version,'1.2.5')
+ assert.equal(version,'1.2.6')
  const out=path.join(root,'out'),temp=path.join(root,'temp')
  for(const [k,v] of Object.entries({videos:out,userData:path.join(root,'profile'),sessionData:path.join(root,'profile'),temp}))app.setPath(k,v)
  app.commandLine.appendSwitch('disable-gpu')

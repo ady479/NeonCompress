@@ -107,7 +107,8 @@ export type Av1Capabilities = {
   tunes: Av1Settings['video']['tune'][]
   levels?: string[]
   twoPass: boolean
-  message?: string
+  reason?: 'installation' | 'access' | 'buffer' | 'timeout' | 'resources' | 'start' | 'ipc'
+  code?: string
 }
 
 export function createAudioTrack(): AudioTrack {

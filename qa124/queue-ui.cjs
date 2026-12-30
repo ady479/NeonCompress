@@ -62,7 +62,7 @@ function runElectron() {
   const { app, dialog, ipcMain } = require('electron')
   const source = process.env.NEONCOMPRESS_AUDIT_APP
   const { version } = require(path.join(source,'package.json'))
-  assert.equal(version,'1.2.5')
+  assert.equal(version,'1.2.6')
   assert.equal(path.dirname(root),__dirname)
   const output = path.join(root,'output')
   app.setPath('userData',path.join(root,'profile'))
